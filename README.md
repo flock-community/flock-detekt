@@ -72,8 +72,8 @@ configurations.matching { it.name == "detekt" }.all {
 }
 
 dependencies {
-    detektPlugins("community.flock:hexagonal-detekt-rules:1.2.0")
-    detektPlugins("community.flock:arrow-detekt-rules:1.2.0")  // optional
+    detektPlugins("community.flock:hexagonal-detekt-rules:1.3.0")
+    detektPlugins("community.flock:arrow-detekt-rules:1.3.0")  // optional
     detektPlugins("community.flock:kotlin-idiom-detekt-rules:1.3.0")  // optional, new in 1.3.0
 }
 
