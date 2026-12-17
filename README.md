@@ -11,6 +11,7 @@ These rules are particularly useful for guiding **AI coding agents** (Copilot, C
 | `hexagonal-detekt-rules` | 5 | 20 | Enforce hexagonal/ports & adapters architecture |
 | `arrow-detekt-rules` | 1 | 6 | Enforce typed error handling with Arrow |
 | `wirespec-detekt-rules` | 1 | 4 | Enforce [Wirespec](https://wirespec.io)-generated interfaces in Spring controllers and Ktor endpoints |
+| `kotlin-idiom-detekt-rules` | 1 | 6 | Push Kotlin code toward current language idioms (new in 1.3.0) |
 
 Rules marked **opt-in** are disabled by default; see [Opt-in rules](#opt-in-rules) for how to enable them.
 
@@ -26,6 +27,7 @@ on alpha.2+ engines). Each release of these rules is therefore compiled against 
 
 | Rules version | Detekt engine (`toolVersion`) | Engine's embedded Kotlin | Min JVM |
 |---------------|-------------------------------|--------------------------|---------|
+| 1.3.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.2.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.1.0 | 2.0.0-alpha.1 | 2.2.20 | 17 |
 | 1.0.x | 2.0.0-alpha.1 | 2.2.20 | 17 |
@@ -70,8 +72,9 @@ configurations.matching { it.name == "detekt" }.all {
 }
 
 dependencies {
-    detektPlugins("community.flock:hexagonal-detekt-rules:1.2.0")
-    detektPlugins("community.flock:arrow-detekt-rules:1.2.0")  // optional
+    detektPlugins("community.flock:hexagonal-detekt-rules:1.3.0")
+    detektPlugins("community.flock:arrow-detekt-rules:1.3.0")  // optional
+    detektPlugins("community.flock:kotlin-idiom-detekt-rules:1.3.0")  // optional, new in 1.3.0
 }
 
 detekt {
@@ -266,6 +269,26 @@ really calls suspend functions and also covers `runCatching`. This rule runs in 
 | `NoManualKtorRoutes` | No hand-written Ktor routes (`get("/path") { }`) — mount Wirespec handlers with `wirespec(handler)` (opt-in) |
 | `EndpointsMustImplementWirespecHandler` | Ktor `*Endpoints` classes must implement a Wirespec `Handler` (opt-in) |
 
+## Kotlin Idiom Rules
+
+Rules for idioms that detekt has no built-in rule for. Each finding says what to write instead.
+
+| Rule | Description |
+|------|-------------|
+| `UseEnumEntries` | `entries` instead of `values()` on enums, `enumEntries<T>()` instead of `enumValues<T>()` |
+| `UseDataObject` | Objects in a sealed hierarchy declared in the same file must be `data object`s |
+| `UseMultiDollarInterpolation` | `$$"..."` instead of escaping dollars with `\$` or `${'$'}` |
+| `UseObjectForStaticHolder` | A class that only holds a companion object must be an `object` |
+| `UsePropertyForGetter` | `val x` instead of a parameterless `fun getX()` |
+| `RedundantFieldUseSiteTarget` | `@NotBlank` instead of `@field:NotBlank` on constructor properties (opt-in) |
+
+`UseEnumEntries` needs type resolution to know the receiver is an enum, so it only runs in the
+type-resolving tasks (`detektMain`, `detektTest`). The other rules work on syntax alone.
+
+`RedundantFieldUseSiteTarget` is only correct for code compiled with Kotlin 2.4+ (or 2.2+ with
+`-Xannotation-default-target=param-property`): on older compilers, removing `@field:` puts the
+annotation on the constructor parameter only, and Bean Validation silently stops checking it.
+
 ## Configuration
 
 ### Domain Module
@@ -384,10 +407,10 @@ hexagonal-layering:
 
 ### Opt-in rules
 
-The rules added in 1.3.0 are disabled by default, so upgrading does not fail existing builds.
-Detekt only runs a rule whose own configuration sets `active: true` (enabling the rule set
-alone is not enough), so enable each rule you want explicitly. Package options accept bare
-segment names (`domain`) as well as fully qualified prefixes (`com.example.platform.domain`):
+The rules added in 1.3.0 to the existing modules, and `RedundantFieldUseSiteTarget`, are disabled
+by default, so upgrading does not fail existing builds. Detekt only runs a rule whose own
+configuration sets `active: true` (enabling the rule set alone is not enough), so enable each rule
+you want explicitly. Package options accept bare segment names (`domain`) as well as fully qualified prefixes (`com.example.platform.domain`):
 
 ```yaml
 hexagonal-domain:
@@ -416,6 +439,22 @@ arrow:
     domainPackages: ['com.example.platform.domain']
   CatchAllMustRethrowCancellation:
     active: true
+
+kotlin-idioms:
+  active: true
+  UseEnumEntries:
+    active: true
+  UseDataObject:
+    active: true
+  UseMultiDollarInterpolation:
+    active: true
+  UseObjectForStaticHolder:
+    active: true
+  UsePropertyForGetter:
+    active: true
+  RedundantFieldUseSiteTarget:
+    active: true
+    annotationPackages: ['jakarta.validation', 'javax.validation']
 
 wirespec:
   active: true

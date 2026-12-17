@@ -1,0 +1,25 @@
+kotlin-idioms:
+  active: true
+
+  # Needs type resolution: only runs in the type-resolving tasks (`detektMain`, `detektTest`).
+  UseEnumEntries:
+    active: true
+
+  UseDataObject:
+    active: true
+
+  UseMultiDollarInterpolation:
+    active: true
+
+  UseObjectForStaticHolder:
+    active: true
+
+  UsePropertyForGetter:
+    active: true
+
+  # Opt-in: only correct on Kotlin 2.4+ (or 2.2+ with -Xannotation-default-target=param-property).
+  RedundantFieldUseSiteTarget:
+    active: false
+    annotationPackages:
+      - 'jakarta.validation'
+      - 'javax.validation'
