@@ -27,6 +27,7 @@ on alpha.2+ engines). Each release of these rules is therefore compiled against 
 
 | Rules version | Detekt engine (`toolVersion`) | Engine's embedded Kotlin | Min JVM |
 |---------------|-------------------------------|--------------------------|---------|
+| 1.3.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.2.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.1.0 | 2.0.0-alpha.1 | 2.2.20 | 17 |
 | 1.0.x | 2.0.0-alpha.1 | 2.2.20 | 17 |
