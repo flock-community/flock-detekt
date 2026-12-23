@@ -13,5 +13,11 @@ val STAND_INS = arrayOf(
     "package org.springframework.data.annotation\n$FIELD_OR_METHOD annotation class Id",
     "package software.amazon.awssdk.enhanced.dynamodb.mapper.annotations\n" +
         "@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER) annotation class DynamoDbPartitionKey",
+    "package jakarta.persistence\nenum class GenerationType { TABLE, SEQUENCE, IDENTITY, UUID, AUTO }",
+    "package jakarta.persistence\n$FIELD_OR_METHOD " +
+        "annotation class GeneratedValue(val strategy: GenerationType = GenerationType.AUTO)",
+    "package org.hibernate.annotations\n$FIELD_OR_METHOD " +
+        "annotation class UuidGenerator(val style: Style = Style.AUTO) " +
+        "{ enum class Style { AUTO, RANDOM, TIME, VERSION_6, VERSION_7 } }",
     "package com.example.other\nannotation class Id",
 )

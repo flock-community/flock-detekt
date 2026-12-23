@@ -187,6 +187,75 @@ class IdMustNotBeRandomUuidTest {
     }
 
     @Test
+    fun `reports ids that Hibernate generates as v4`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.GeneratedValue
+            import jakarta.persistence.GenerationType
+            import jakarta.persistence.Id
+            import java.util.UUID
+            import org.hibernate.annotations.UuidGenerator
+
+            class SessionEntity(
+                @Id @field:GeneratedValue(strategy = GenerationType.UUID) val id: UUID? = null,
+            )
+
+            class AutoEntity {
+                @Id @GeneratedValue
+                var id: UUID? = null
+            }
+
+            class DefaultStyleEntity {
+                @Id @GeneratedValue @UuidGenerator
+                var id: UUID? = null
+            }
+
+            class RandomStyleEntity {
+                @Id @UuidGenerator(style = UuidGenerator.Style.RANDOM)
+                var id: UUID? = null
+            }
+        """.trimIndent()
+
+        assertEquals(4, lint(code).size)
+    }
+
+    @Test
+    fun `does not report time-based Hibernate styles, numeric generated ids or non-ids`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.GeneratedValue
+            import jakarta.persistence.GenerationType
+            import jakarta.persistence.Id
+            import java.util.UUID
+            import org.hibernate.annotations.UuidGenerator
+
+            class V7Entity {
+                @Id @GeneratedValue(strategy = GenerationType.UUID) @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+                var id: UUID? = null
+            }
+
+            class TimeEntity {
+                @Id @UuidGenerator(style = UuidGenerator.Style.TIME)
+                var id: UUID? = null
+            }
+
+            class SequenceEntity {
+                @Id @GeneratedValue
+                var id: Long? = null
+            }
+
+            class NotAnId {
+                @GeneratedValue(strategy = GenerationType.UUID)
+                var key: UUID? = null
+            }
+        """.trimIndent()
+
+        assertEquals(0, lint(code).size)
+    }
+
+    @Test
     fun `uses the configured message`() {
         val code = """
             package com.example

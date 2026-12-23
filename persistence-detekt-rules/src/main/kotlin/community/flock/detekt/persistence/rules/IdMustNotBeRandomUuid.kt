@@ -7,10 +7,13 @@ import dev.detekt.api.RequiresAnalysisApi
 import dev.detekt.api.Rule
 import dev.detekt.api.config
 import org.jetbrains.kotlin.analysis.api.analyze
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.resolution.singleFunctionCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
@@ -35,12 +38,12 @@ class IdMustNotBeRandomUuid(config: Config) :
 
     override fun visitProperty(property: KtProperty) {
         super.visitProperty(property)
-        checkDefaultValue(property, property.initializer)
+        checkIdDeclaration(property, property.initializer)
     }
 
     override fun visitParameter(parameter: KtParameter) {
         super.visitParameter(parameter)
-        if (parameter.hasValOrVar()) checkDefaultValue(parameter, parameter.defaultValue)
+        if (parameter.hasValOrVar()) checkIdDeclaration(parameter, parameter.defaultValue)
     }
 
     override fun visitCallExpression(expression: KtCallExpression) {
@@ -71,12 +74,36 @@ class IdMustNotBeRandomUuid(config: Config) :
         if (isId) reportV4Calls(value)
     }
 
-    private fun checkDefaultValue(declaration: KtCallableDeclaration, value: KtExpression?) {
-        if (value == null || declaration.annotationEntries.isEmpty()) return
-        val isId = analyze(declaration) {
-            propertyOf(declaration)?.let { annotationsOf(it).hasAny(idAnnotations) } == true
+    private fun checkIdDeclaration(declaration: KtCallableDeclaration, value: KtExpression?) {
+        if (declaration.annotationEntries.isEmpty()) return
+        val generatesV4 = analyze(declaration) {
+            val property = propertyOf(declaration) ?: return@analyze null
+            val annotations = annotationsOf(property)
+            if (!annotations.hasAny(idAnnotations)) return@analyze null
+            val isUuid = (property.returnType as? KaClassType)?.classId?.asFqNameString() == "java.util.UUID"
+            hibernateGeneratesV4(annotations, isUuid)
+        } ?: return
+        if (generatesV4) report(Finding(Entity.from(declaration), message))
+        if (value != null) reportV4Calls(value)
+    }
+
+    // Hibernate's UuidGenerator: style AUTO (the default) and RANDOM are v4. GenerationType.UUID, and
+    // AUTO (the default) on a UUID id, use it with its default style unless @UuidGenerator sets one.
+    private fun hibernateGeneratesV4(annotations: List<KaAnnotation>, isUuid: Boolean): Boolean {
+        val uuidGenerator = annotations.firstOrNull { it.classId?.asFqNameString() == UUID_GENERATOR }
+        if (uuidGenerator != null) return uuidGenerator.enumArgument("style", "AUTO") in setOf("AUTO", "RANDOM")
+        val generatedValue = annotations.firstOrNull { it.classId?.asFqNameString() in GENERATED_VALUE }
+            ?: return false
+        return when (generatedValue.enumArgument("strategy", "AUTO")) {
+            "UUID" -> true
+            "AUTO" -> isUuid
+            else -> false
         }
-        if (isId) reportV4Calls(value)
+    }
+
+    private fun KaAnnotation.enumArgument(name: String, default: String): String? {
+        val argument = arguments.firstOrNull { it.name.asString() == name } ?: return default
+        return (argument.expression as? KaAnnotationValue.EnumEntryValue)?.callableId?.callableName?.asString()
     }
 
     private fun reportV4Calls(value: KtExpression) {
@@ -95,5 +122,7 @@ class IdMustNotBeRandomUuid(config: Config) :
             "kotlin.uuid.Uuid.Companion.random",
             "kotlin.uuid.Uuid.Companion.generateV4",
         )
+        const val UUID_GENERATOR = "org.hibernate.annotations.UuidGenerator"
+        val GENERATED_VALUE = setOf("jakarta.persistence.GeneratedValue", "javax.persistence.GeneratedValue")
     }
 }
