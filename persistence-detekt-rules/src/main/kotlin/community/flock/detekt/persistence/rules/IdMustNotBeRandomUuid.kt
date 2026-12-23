@@ -26,6 +26,46 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 
+/**
+ * Rule that reports a random (v4) UUID used as a database id.
+ *
+ * A property is an id when it has one of the `idAnnotations`, resolved by fully qualified name
+ * (by default `jakarta.persistence.Id`, `javax.persistence.Id` and
+ * `org.springframework.data.annotation.Id`), in any use-site form. The v4 calls are
+ * `java.util.UUID.randomUUID()`, `kotlin.uuid.Uuid.random()` and `kotlin.uuid.Uuid.generateV4()`.
+ * The rule reports such a call when it appears:
+ * - in the default value of an id property;
+ * - in the argument for an id property when constructing its class, named or positional;
+ * - on the right-hand side of an assignment to an id property.
+ *
+ * It also reports an id that Hibernate generates as v4: `@GeneratedValue(strategy = UUID)`,
+ * `@GeneratedValue` with `AUTO` (the default) on a `java.util.UUID` id, and `@UuidGenerator` with
+ * style `AUTO` (the default) or `RANDOM`. A `@UuidGenerator` with another style is not reported.
+ *
+ * A v4 call anywhere else, such as a correlation id or a Kafka key, is not reported. Set `message`
+ * to name the generator your project uses.
+ *
+ * Known limit: the rule only sees the call that creates the UUID. An id passed in as a variable, a
+ * parameter or the result of another function is not reported, because the rule cannot know which
+ * version it is.
+ *
+ * This rule needs type resolution, so it only runs in the type-resolving tasks (e.g. `detektMain`,
+ * `detektTest`).
+ *
+ * <noncompliant>
+ * @Entity
+ * class SessionEntity(@Id val id: UUID = UUID.randomUUID())
+ *
+ * val session = SessionEntity(id = UUID.randomUUID())
+ * </noncompliant>
+ *
+ * <compliant>
+ * @Entity
+ * class SessionEntity(@Id val id: UUID = Uuid.generateV7().toJavaUuid())
+ *
+ * val session = SessionEntity(id = Uuid.generateV7().toJavaUuid())
+ * </compliant>
+ */
 class IdMustNotBeRandomUuid(config: Config) :
     Rule(config, "A database id must not be a random (v4) UUID."),
     RequiresAnalysisApi {

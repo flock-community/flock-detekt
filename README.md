@@ -12,6 +12,7 @@ These rules are particularly useful for guiding **AI coding agents** (Copilot, C
 | `arrow-detekt-rules` | 1 | 6 | Enforce typed error handling with Arrow |
 | `wirespec-detekt-rules` | 1 | 4 | Enforce [Wirespec](https://wirespec.io)-generated interfaces in Spring controllers and Ktor endpoints |
 | `kotlin-idiom-detekt-rules` | 1 | 6 | Push Kotlin code toward current language idioms (new in 1.3.0) |
+| `persistence-detekt-rules` | 1 | 2 | Database ids must be UUIDs, and not random (v4) ones (opt-in, new in 2.1.0) |
 
 Rules marked **opt-in** are disabled by default; see [Opt-in rules](#opt-in-rules) for how to enable them.
 
@@ -76,6 +77,7 @@ dependencies {
     detektPlugins("community.flock:hexagonal-detekt-rules:2.0.0")
     detektPlugins("community.flock:arrow-detekt-rules:2.0.0")  // optional
     detektPlugins("community.flock:kotlin-idiom-detekt-rules:2.0.0")  // optional, new in 1.3.0
+    detektPlugins("community.flock:persistence-detekt-rules:2.1.0")  // optional, new in 2.1.0
 }
 
 detekt {
@@ -298,6 +300,36 @@ type-resolving tasks (`detektMain`, `detektTest`). The other rules work on synta
 `-Xannotation-default-target=param-property`): on older compilers, removing `@field:` puts the
 annotation on the constructor parameter only, and Bean Validation silently stops checking it.
 
+## Persistence Rules
+
+Opinionated rules for database ids: every id is a UUID, created as a UUID v7 (time-ordered, so
+inserts stay in index order). Both rules are opt-in and need type resolution, so they only run in
+the type-resolving tasks (`detektMain`, `detektTest`).
+
+| Rule | Description |
+|------|-------------|
+| `IdMustBeUuid` | A property with an id annotation must be a `java.util.UUID` or `kotlin.uuid.Uuid` (opt-in) |
+| `IdMustNotBeRandomUuid` | An id must not be created with a v4 call or a v4 Hibernate generator (opt-in) |
+
+A property is an id when it has one of the `idAnnotations`, resolved by fully qualified name. The
+default list is `jakarta.persistence.Id`, `javax.persistence.Id` and
+`org.springframework.data.annotation.Id`; add others, such as DynamoDB's `@DynamoDbPartitionKey`.
+`@Id`, `@field:Id` and `@get:Id` all count, on constructor and body properties.
+
+`IdMustBeUuid` also reports external keys used as ids, such as a `String` message id or serial
+number. Suppress the ones that exist on purpose.
+
+`IdMustNotBeRandomUuid` reports `UUID.randomUUID()`, `Uuid.random()` and `Uuid.generateV4()` when
+they appear in an id's default value, in the id argument of a constructor call, or in an assignment
+to an id. It also reports `@GeneratedValue(strategy = UUID)`, `@GeneratedValue` with `AUTO` on a
+`java.util.UUID` id, and Hibernate's `@UuidGenerator` with style `AUTO` (the default) or `RANDOM`:
+Hibernate generates v4 UUIDs for all of these. A v4 call anywhere else (a correlation id, a Kafka
+key) is not reported. Set `message` to name the generator your project uses.
+
+Known limit: `IdMustNotBeRandomUuid` only sees the call that creates the UUID. An id passed in as
+a variable, a parameter or the result of another function is not reported, because the rule
+cannot know which version it is.
+
 ## Configuration
 
 ### Domain Module
@@ -416,7 +448,7 @@ hexagonal-layering:
 
 ### Opt-in rules
 
-The rules added in 1.3.0 to the existing modules, and `RedundantFieldUseSiteTarget`, are disabled
+The rules added in 1.3.0 to the existing modules, `RedundantFieldUseSiteTarget` and the persistence rules are disabled
 by default, so upgrading does not fail existing builds. Enable each one you want with
 `active: true`; all other rules are on by default. Package options accept bare segment names (`domain`) as well as fully qualified prefixes (`com.example.platform.domain`):
 
@@ -452,6 +484,14 @@ kotlin-idioms:
   RedundantFieldUseSiteTarget:
     active: true
     annotationPackages: ['jakarta.validation', 'javax.validation']
+
+persistence:
+  active: true
+  IdMustBeUuid:
+    active: true
+  IdMustNotBeRandomUuid:
+    active: true
+    message: 'An id must be a UUID v7: create it with nl.example.uuid.UuidV7Generator.'
 
 wirespec:
   active: true
