@@ -1,2 +1,10 @@
 persistence:
   active: true
+
+  # Opt-in. Needs type resolution: only runs in the type-resolving tasks (`detektMain`, `detektTest`).
+  IdMustBeUuid:
+    active: false
+    idAnnotations:
+      - 'jakarta.persistence.Id'
+      - 'javax.persistence.Id'
+      - 'org.springframework.data.annotation.Id'

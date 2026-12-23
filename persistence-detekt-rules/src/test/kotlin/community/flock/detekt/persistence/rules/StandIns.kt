@@ -1,0 +1,17 @@
+package community.flock.detekt.persistence.rules
+
+// Small stand-ins with the real fully qualified names, so the tests need no JPA, Spring Data,
+// Hibernate or AWS jars. Their targets match the Java originals (Java METHOD = Kotlin
+// FUNCTION, PROPERTY_GETTER and PROPERTY_SETTER).
+private const val FIELD_OR_METHOD =
+    "@Target(AnnotationTarget.FIELD, AnnotationTarget.FUNCTION, " +
+        "AnnotationTarget.PROPERTY_GETTER, AnnotationTarget.PROPERTY_SETTER)"
+
+val STAND_INS = arrayOf(
+    "package jakarta.persistence\n$FIELD_OR_METHOD annotation class Id",
+    "package javax.persistence\n$FIELD_OR_METHOD annotation class Id",
+    "package org.springframework.data.annotation\n$FIELD_OR_METHOD annotation class Id",
+    "package software.amazon.awssdk.enhanced.dynamodb.mapper.annotations\n" +
+        "@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER) annotation class DynamoDbPartitionKey",
+    "package com.example.other\nannotation class Id",
+)
