@@ -84,6 +84,55 @@ class IdMustNotBeRandomUuidTest {
     }
 
     @Test
+    fun `reports v4 calls passed as the id when constructing a class, named and positional`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.Id
+            import java.util.UUID
+            import kotlin.uuid.Uuid
+
+            class SessionEntity(@Id val id: UUID, val name: String)
+
+            class ChargerEntity(@field:Id val id: Uuid, val serialNumber: String)
+
+            fun create(existing: UUID?) = listOf(
+                SessionEntity(id = UUID.randomUUID(), name = "a"),
+                SessionEntity(name = "b", id = existing ?: UUID.randomUUID()),
+                ChargerEntity(Uuid.random(), "c"),
+            )
+        """.trimIndent()
+
+        assertEquals(3, lint(code).size)
+    }
+
+    @Test
+    fun `does not report v4 calls passed to other parameters or as ids of unannotated classes`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.Id
+            import java.util.UUID
+            import kotlin.uuid.Uuid
+
+            class SessionEntity(@Id val id: Uuid, val correlationId: UUID)
+
+            class Event(val id: UUID)
+
+            fun send(key: UUID) = println(key)
+
+            fun create(id: Uuid) = listOf(
+                SessionEntity(id = Uuid.generateV7(), correlationId = UUID.randomUUID()),
+                SessionEntity(id, UUID.randomUUID()),
+                Event(id = UUID.randomUUID()),
+                send(UUID.randomUUID()),
+            )
+        """.trimIndent()
+
+        assertEquals(0, lint(code).size)
+    }
+
+    @Test
     fun `uses the configured message`() {
         val code = """
             package com.example

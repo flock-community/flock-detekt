@@ -9,6 +9,7 @@ import dev.detekt.api.config
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.resolution.singleFunctionCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtExpression
@@ -34,6 +35,20 @@ class IdMustNotBeRandomUuid(config: Config) :
     override fun visitParameter(parameter: KtParameter) {
         super.visitParameter(parameter)
         if (parameter.hasValOrVar()) checkDefaultValue(parameter, parameter.defaultValue)
+    }
+
+    override fun visitCallExpression(expression: KtCallExpression) {
+        super.visitCallExpression(expression)
+        if (expression.valueArguments.isEmpty()) return
+        val idArguments = analyze(expression) {
+            val call = expression.resolveToCall()?.singleFunctionCallOrNull() ?: return@analyze emptyList()
+            if (call.symbol !is KaConstructorSymbol) return@analyze emptyList()
+            call.argumentMapping.filter { (_, parameter) ->
+                val property = parameter.symbol.generatedPrimaryConstructorProperty
+                property != null && annotationsOf(property, parameter.symbol).hasAny(idAnnotations)
+            }.keys
+        }
+        idArguments.forEach(::reportV4Calls)
     }
 
     private fun checkDefaultValue(declaration: KtCallableDeclaration, value: KtExpression?) {
