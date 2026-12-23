@@ -133,6 +133,60 @@ class IdMustNotBeRandomUuidTest {
     }
 
     @Test
+    fun `reports v4 calls assigned to an id property`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.Id
+            import java.util.UUID
+
+            class SessionEntity {
+                @Id
+                var id: UUID? = null
+
+                @get:Id
+                var otherId: UUID? = null
+
+                fun reset() {
+                    id = UUID.randomUUID()
+                }
+            }
+
+            fun create(entity: SessionEntity) {
+                entity.id = UUID.randomUUID()
+                entity.otherId = UUID.randomUUID()
+            }
+        """.trimIndent()
+
+        assertEquals(3, lint(code).size)
+    }
+
+    @Test
+    fun `does not report v4 calls assigned to other properties or locals`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.Id
+            import java.util.UUID
+
+            class SessionEntity {
+                @Id
+                var id: UUID? = null
+                var correlationId: UUID? = null
+            }
+
+            fun create(entity: SessionEntity, newId: UUID) {
+                var key: UUID
+                key = UUID.randomUUID()
+                entity.correlationId = key
+                entity.id = newId
+            }
+        """.trimIndent()
+
+        assertEquals(0, lint(code).size)
+    }
+
+    @Test
     fun `uses the configured message`() {
         val code = """
             package com.example

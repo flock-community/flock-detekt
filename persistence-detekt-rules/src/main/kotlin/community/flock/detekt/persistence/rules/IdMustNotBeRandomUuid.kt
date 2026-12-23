@@ -10,11 +10,17 @@ import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.resolution.singleFunctionCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.idea.references.mainReference
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 
 class IdMustNotBeRandomUuid(config: Config) :
@@ -49,6 +55,20 @@ class IdMustNotBeRandomUuid(config: Config) :
             }.keys
         }
         idArguments.forEach(::reportV4Calls)
+    }
+
+    override fun visitBinaryExpression(expression: KtBinaryExpression) {
+        super.visitBinaryExpression(expression)
+        if (expression.operationToken != KtTokens.EQ) return
+        val value = expression.right ?: return
+        val left = expression.left
+        val target = (left as? KtQualifiedExpression)?.selectorExpression ?: left
+        if (target !is KtNameReferenceExpression) return
+        val isId = analyze(target) {
+            val property = target.mainReference.resolveToSymbol() as? KaPropertySymbol
+            property != null && annotationsOf(property).hasAny(idAnnotations)
+        }
+        if (isId) reportV4Calls(value)
     }
 
     private fun checkDefaultValue(declaration: KtCallableDeclaration, value: KtExpression?) {
