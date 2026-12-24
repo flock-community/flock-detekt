@@ -83,6 +83,14 @@ detekt {
 }
 ```
 
+Each rule jar ships its defaults as `config/config.yml`, which detekt loads for every jar on the
+`detektPlugins` classpath. Adding a jar is enough to run its rules; only the opt-in rules (see
+[Opt-in rules](#opt-in-rules)) need `active: true` in your own config.
+
+If a `detekt.yml` names a Flock rule set (for example `kotlin-idioms:`), every project that runs
+detekt with that file needs the jar on its `detektPlugins` classpath, the root project included.
+Otherwise detekt's config validation rejects the rule set as an unknown key.
+
 ### 3. Create detekt.yml in your module
 
 See [Configuration](#configuration) below for examples by module type.
@@ -408,9 +416,8 @@ hexagonal-layering:
 ### Opt-in rules
 
 The rules added in 1.3.0 to the existing modules, and `RedundantFieldUseSiteTarget`, are disabled
-by default, so upgrading does not fail existing builds. Detekt only runs a rule whose own
-configuration sets `active: true` (enabling the rule set alone is not enough), so enable each rule
-you want explicitly. Package options accept bare segment names (`domain`) as well as fully qualified prefixes (`com.example.platform.domain`):
+by default, so upgrading does not fail existing builds. Enable each one you want with
+`active: true`; all other rules are on by default. Package options accept bare segment names (`domain`) as well as fully qualified prefixes (`com.example.platform.domain`):
 
 ```yaml
 hexagonal-domain:
@@ -441,17 +448,6 @@ arrow:
     active: true
 
 kotlin-idioms:
-  active: true
-  UseEnumEntries:
-    active: true
-  UseDataObject:
-    active: true
-  UseMultiDollarInterpolation:
-    active: true
-  UseObjectForStaticHolder:
-    active: true
-  UsePropertyForGetter:
-    active: true
   RedundantFieldUseSiteTarget:
     active: true
     annotationPackages: ['jakarta.validation', 'javax.validation']
@@ -467,7 +463,7 @@ wirespec:
     apiPackages: ['com.example.platform.api']
 ```
 
-All options and their defaults are listed in each module's `src/main/resources/config/*.yml`.
+All options and their defaults are listed in each module's `src/main/resources/config/config.yml`.
 
 ## Architecture Enforced
 
