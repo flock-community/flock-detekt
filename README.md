@@ -27,6 +27,7 @@ on alpha.2+ engines). Each release of these rules is therefore compiled against 
 
 | Rules version | Detekt engine (`toolVersion`) | Engine's embedded Kotlin | Min JVM |
 |---------------|-------------------------------|--------------------------|---------|
+| 2.0.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.3.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.2.0 | 2.0.0-alpha.4 – 2.0.0-alpha.5 | 2.4.0 | 11 |
 | 1.1.0 | 2.0.0-alpha.1 | 2.2.20 | 17 |
@@ -72,9 +73,9 @@ configurations.matching { it.name == "detekt" }.all {
 }
 
 dependencies {
-    detektPlugins("community.flock:hexagonal-detekt-rules:1.3.0")
-    detektPlugins("community.flock:arrow-detekt-rules:1.3.0")  // optional
-    detektPlugins("community.flock:kotlin-idiom-detekt-rules:1.3.0")  // optional, new in 1.3.0
+    detektPlugins("community.flock:hexagonal-detekt-rules:2.0.0")
+    detektPlugins("community.flock:arrow-detekt-rules:2.0.0")  // optional
+    detektPlugins("community.flock:kotlin-idiom-detekt-rules:2.0.0")  // optional, new in 1.3.0
 }
 
 detekt {
@@ -126,12 +127,12 @@ directory, and `maven-antrun-plugin` runs the detekt CLI against them.
               <artifactItem>
                 <groupId>community.flock</groupId>
                 <artifactId>hexagonal-detekt-rules</artifactId>
-                <version>1.2.0</version>
+                <version>2.0.0</version>
               </artifactItem>
               <artifactItem>
                 <groupId>community.flock</groupId>
                 <artifactId>arrow-detekt-rules</artifactId>
-                <version>1.2.0</version>
+                <version>2.0.0</version>
               </artifactItem>
             </artifactItems>
           </configuration>
@@ -504,6 +505,36 @@ All options and their defaults are listed in each module's `src/main/resources/c
         • Driven adapters (DB, HTTP clients, queues) implement ports
         • Dependencies always point inward
 ```
+
+## Migration from v1.x to v2.0
+
+Version 2.0.0 changes which rules run by default. Rule names, options and opt-in rules are
+unchanged.
+
+Up to 1.3.0 the rule jars shipped their defaults under file names detekt does not read. So
+detekt ran a rule only when your own `detekt.yml` set `active: true` on that rule; switching on
+the rule set was not enough. From 2.0.0 each jar ships `config/config.yml`, which detekt loads.
+Every rule that is on by default now runs once the jar is on `detektPlugins`, with the default
+package lists, also where your `detekt.yml` does not mention it.
+
+When you upgrade:
+
+1. Run `./gradlew detekt` and look at the new findings.
+2. Fix them, or switch off the rules or rule sets you don't want, per module:
+
+   ```yaml
+   hexagonal-adapter:
+     active: false
+   hexagonal-domain:
+     DomainNoPrimitiveObsession:
+       active: false
+   ```
+
+3. Optionally, remove `active: true` lines for rules that are on by default; they are no
+   longer needed. Opt-in rules (see [Opt-in rules](#opt-in-rules)) still need them.
+
+A list option in your `detekt.yml`, such as `forbiddenImports`, replaces the default list; it is
+not added to it.
 
 ## Migration from v1.0.x
 

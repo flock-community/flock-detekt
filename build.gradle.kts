@@ -5,7 +5,7 @@ plugins {
 
 allprojects {
     group = "community.flock"
-    version = "1.4.0-SNAPSHOT"
+    version = "2.0.0"
 }
 
 nexusPublishing {
