@@ -1,0 +1,22 @@
+persistence:
+  active: true
+
+  # Opt-in. Needs type resolution: only runs in the type-resolving tasks (`detektMain`, `detektTest`).
+  IdMustBeUuid:
+    active: false
+    idAnnotations:
+      - 'jakarta.persistence.Id'
+      - 'javax.persistence.Id'
+      - 'org.springframework.data.annotation.Id'
+
+  # Opt-in. Needs type resolution: only runs in the type-resolving tasks (`detektMain`, `detektTest`).
+  IdMustNotBeRandomUuid:
+    active: false
+    # Tests often create ids with UUID.randomUUID().
+    excludes:
+      - '**/test/**'
+    idAnnotations:
+      - 'jakarta.persistence.Id'
+      - 'javax.persistence.Id'
+      - 'org.springframework.data.annotation.Id'
+    message: 'A database id must not be a random (v4) UUID. Create it with a UUID v7 generator, such as `Uuid.generateV7()`.'
