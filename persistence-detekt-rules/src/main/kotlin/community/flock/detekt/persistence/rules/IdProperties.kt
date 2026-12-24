@@ -25,15 +25,17 @@ internal fun KaSession.propertyOf(declaration: KtCallableDeclaration): KaPropert
 
 /**
  * The annotations on a property, wherever the use-site target put them: the property, its backing
- * field, its getter, and for a constructor property also the constructor parameter.
+ * field, its getter, and for a constructor property also the constructor parameter. Pass
+ * `parameter` when the property comes from a compiled class, which has no source to read it from.
  */
 internal fun KaSession.annotationsOf(
     property: KaPropertySymbol,
-    parameter: KaValueParameterSymbol? = (property.psi as? KtParameter)?.symbol as? KaValueParameterSymbol,
+    parameter: KaValueParameterSymbol? = null,
 ): List<KaAnnotation> =
     property.annotations +
         property.backingFieldSymbol?.annotations.orEmpty() +
         property.getter?.annotations.orEmpty() +
+        ((property.psi as? KtParameter)?.symbol as? KaValueParameterSymbol)?.annotations.orEmpty() +
         parameter?.annotations.orEmpty()
 
 internal fun List<KaAnnotation>.hasAny(fqNames: Collection<String>): Boolean =

@@ -107,6 +107,51 @@ class IdMustNotBeRandomUuidTest {
     }
 
     @Test
+    fun `reports v4 calls passed as the id to copy, a superclass constructor and a delegating constructor`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.Id
+            import java.util.UUID
+
+            data class SessionEntity(@Id val id: UUID, val name: String)
+
+            open class BaseEntity(@field:Id val id: UUID)
+
+            class ChargerEntity : BaseEntity(UUID.randomUUID())
+
+            class CardEntity(@Id val id: UUID, val number: String) {
+                constructor(number: String) : this(UUID.randomUUID(), number)
+            }
+
+            fun renew(session: SessionEntity) = session.copy(id = UUID.randomUUID())
+        """.trimIndent()
+
+        assertEquals(3, lint(code).size)
+    }
+
+    @Test
+    fun `does not report v4 calls passed to copy for a non-id property`() {
+        val code = """
+            package com.example
+
+            import jakarta.persistence.Id
+            import java.util.UUID
+
+            data class SessionEntity(@Id val id: UUID, val correlationId: UUID)
+
+            data class Event(val id: UUID)
+
+            fun f(session: SessionEntity, event: Event) = listOf(
+                session.copy(correlationId = UUID.randomUUID()),
+                event.copy(id = UUID.randomUUID()),
+            )
+        """.trimIndent()
+
+        assertEquals(0, lint(code).size)
+    }
+
+    @Test
     fun `does not report v4 calls passed to other parameters or as ids of unannotated classes`() {
         val code = """
             package com.example
@@ -221,7 +266,7 @@ class IdMustNotBeRandomUuidTest {
     }
 
     @Test
-    fun `does not report time-based Hibernate styles, numeric generated ids or non-ids`() {
+    fun `does not report time-based Hibernate styles, named or custom generators, numeric generated ids or non-ids`() {
         val code = """
             package com.example
 
@@ -249,6 +294,22 @@ class IdMustNotBeRandomUuidTest {
             class NotAnId {
                 @GeneratedValue(strategy = GenerationType.UUID)
                 var key: UUID? = null
+            }
+
+            class NamedGeneratorEntity {
+                @Id @GeneratedValue(generator = "uuid7")
+                var id: UUID? = null
+            }
+
+            class V7GeneratorType
+
+            @org.hibernate.annotations.IdGeneratorType(V7GeneratorType::class)
+            @Target(AnnotationTarget.FIELD)
+            annotation class UuidV7Generated
+
+            class CustomGeneratorEntity {
+                @Id @GeneratedValue @field:UuidV7Generated
+                var id: UUID? = null
             }
         """.trimIndent()
 

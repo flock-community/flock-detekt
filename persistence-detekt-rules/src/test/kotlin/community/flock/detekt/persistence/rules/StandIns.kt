@@ -15,9 +15,11 @@ val STAND_INS = arrayOf(
         "@Target(AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY_GETTER) annotation class DynamoDbPartitionKey",
     "package jakarta.persistence\nenum class GenerationType { TABLE, SEQUENCE, IDENTITY, UUID, AUTO }",
     "package jakarta.persistence\n$FIELD_OR_METHOD " +
-        "annotation class GeneratedValue(val strategy: GenerationType = GenerationType.AUTO)",
+        "annotation class GeneratedValue(val strategy: GenerationType = GenerationType.AUTO, val generator: String = \"\")",
     "package org.hibernate.annotations\n$FIELD_OR_METHOD " +
         "annotation class UuidGenerator(val style: Style = Style.AUTO) " +
         "{ enum class Style { AUTO, RANDOM, TIME, VERSION_6, VERSION_7 } }",
+    "package org.hibernate.annotations\n@Target(AnnotationTarget.ANNOTATION_CLASS) " +
+        "annotation class IdGeneratorType(val value: kotlin.reflect.KClass<*>)",
     "package com.example.other\nannotation class Id",
 )

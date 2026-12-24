@@ -6,24 +6,31 @@ import dev.detekt.api.Finding
 import dev.detekt.api.RequiresAnalysisApi
 import dev.detekt.api.Rule
 import dev.detekt.api.config
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.resolution.singleFunctionCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtCallElement
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
+import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
+import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 
 /**
@@ -88,16 +95,39 @@ class IdMustNotBeRandomUuid(config: Config) :
 
     override fun visitCallExpression(expression: KtCallExpression) {
         super.visitCallExpression(expression)
-        if (expression.valueArguments.isEmpty()) return
-        val idArguments = analyze(expression) {
-            val call = expression.resolveToCall()?.singleFunctionCallOrNull() ?: return@analyze emptyList()
-            if (call.symbol !is KaConstructorSymbol) return@analyze emptyList()
+        checkIdArguments(expression)
+    }
+
+    override fun visitSuperTypeCallEntry(call: KtSuperTypeCallEntry) {
+        super.visitSuperTypeCallEntry(call)
+        checkIdArguments(call)
+    }
+
+    override fun visitConstructorDelegationCall(call: KtConstructorDelegationCall) {
+        super.visitConstructorDelegationCall(call)
+        checkIdArguments(call)
+    }
+
+    private fun checkIdArguments(element: KtCallElement) {
+        if (element.valueArguments.isEmpty()) return
+        val idArguments = analyze(element) {
+            val call = element.resolveToCall()?.singleFunctionCallOrNull() ?: return@analyze emptyList()
             call.argumentMapping.filter { (_, parameter) ->
-                val property = parameter.symbol.generatedPrimaryConstructorProperty
+                val property = propertyFor(call.symbol, parameter.symbol)
                 property != null && annotationsOf(property, parameter.symbol).hasAny(idAnnotations)
             }.keys
         }
         idArguments.forEach(::reportV4Calls)
+    }
+
+    // A constructor parameter declares its property; a parameter of a data class's copy has its name.
+    private fun KaSession.propertyFor(function: KaFunctionSymbol, parameter: KaValueParameterSymbol): KaPropertySymbol? {
+        if (function is KaConstructorSymbol) return parameter.generatedPrimaryConstructorProperty
+        val callableId = function.callableId ?: return null
+        if (callableId.callableName.asString() != "copy") return null
+        val dataClass = callableId.classId?.let(::findClass) as? KaNamedClassSymbol ?: return null
+        if (!dataClass.isData) return null
+        return dataClass.declaredMemberScope.callables(parameter.name).filterIsInstance<KaPropertySymbol>().firstOrNull()
     }
 
     override fun visitBinaryExpression(expression: KtBinaryExpression) {
@@ -128,17 +158,30 @@ class IdMustNotBeRandomUuid(config: Config) :
     }
 
     // Hibernate's UuidGenerator: style AUTO (the default) and RANDOM are v4. GenerationType.UUID, and
-    // AUTO (the default) on a UUID id, use it with its default style unless @UuidGenerator sets one.
-    private fun hibernateGeneratesV4(annotations: List<KaAnnotation>, isUuid: Boolean): Boolean {
+    // AUTO (the default) on a UUID id, use it with its default style, unless @UuidGenerator sets one,
+    // @GeneratedValue names a generator, or another @IdGeneratorType annotation replaces it.
+    private fun KaSession.hibernateGeneratesV4(annotations: List<KaAnnotation>, isUuid: Boolean): Boolean {
         val uuidGenerator = annotations.firstOrNull { it.classId?.asFqNameString() == UUID_GENERATOR }
         if (uuidGenerator != null) return uuidGenerator.enumArgument("style", "AUTO") in setOf("AUTO", "RANDOM")
+        if (annotations.any { isGeneratorAnnotation(it) }) return false
         val generatedValue = annotations.firstOrNull { it.classId?.asFqNameString() in GENERATED_VALUE }
             ?: return false
+        if (generatedValue.stringArgument("generator").isNotEmpty()) return false
         return when (generatedValue.enumArgument("strategy", "AUTO")) {
             "UUID" -> true
             "AUTO" -> isUuid
             else -> false
         }
+    }
+
+    private fun KaSession.isGeneratorAnnotation(annotation: KaAnnotation): Boolean =
+        annotation.classId?.let(::findClass)?.annotations?.any {
+            it.classId?.asFqNameString() == ID_GENERATOR_TYPE
+        } == true
+
+    private fun KaAnnotation.stringArgument(name: String): String {
+        val argument = arguments.firstOrNull { it.name.asString() == name } ?: return ""
+        return (argument.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? String ?: ""
     }
 
     private fun KaAnnotation.enumArgument(name: String, default: String): String? {
@@ -163,6 +206,7 @@ class IdMustNotBeRandomUuid(config: Config) :
             "kotlin.uuid.Uuid.Companion.generateV4",
         )
         const val UUID_GENERATOR = "org.hibernate.annotations.UuidGenerator"
+        const val ID_GENERATOR_TYPE = "org.hibernate.annotations.IdGeneratorType"
         val GENERATED_VALUE = setOf("jakarta.persistence.GeneratedValue", "javax.persistence.GeneratedValue")
     }
 }
