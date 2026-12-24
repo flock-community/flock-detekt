@@ -12,6 +12,9 @@ persistence:
   # Opt-in. Needs type resolution: only runs in the type-resolving tasks (`detektMain`, `detektTest`).
   IdMustNotBeRandomUuid:
     active: false
+    # Tests often create ids with UUID.randomUUID().
+    excludes:
+      - '**/test/**'
     idAnnotations:
       - 'jakarta.persistence.Id'
       - 'javax.persistence.Id'

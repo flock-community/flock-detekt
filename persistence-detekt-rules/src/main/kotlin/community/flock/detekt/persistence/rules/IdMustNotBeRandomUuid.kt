@@ -42,19 +42,26 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
  * `java.util.UUID.randomUUID()`, `kotlin.uuid.Uuid.random()` and `kotlin.uuid.Uuid.generateV4()`.
  * The rule reports such a call when it appears:
  * - in the default value of an id property;
- * - in the argument for an id property when constructing its class, named or positional;
+ * - in the argument for an id property when constructing its class, named or positional, including
+ *   a superclass constructor call, a `this(...)` delegation and a data class `copy(...)`;
  * - on the right-hand side of an assignment to an id property.
  *
  * It also reports an id that Hibernate generates as v4: `@GeneratedValue(strategy = UUID)`,
  * `@GeneratedValue` with `AUTO` (the default) on a `java.util.UUID` id, and `@UuidGenerator` with
- * style `AUTO` (the default) or `RANDOM`. A `@UuidGenerator` with another style is not reported.
+ * style `AUTO` (the default) or `RANDOM`. Not reported: a `@UuidGenerator` with another style
+ * (`TIME` is version 1 and `VERSION_6`/`VERSION_7` are time-based, per Hibernate's user guide), a
+ * `@GeneratedValue` that names a `generator`, and an id with another annotation that is itself
+ * annotated with Hibernate's `@IdGeneratorType` (a custom generator).
  *
  * A v4 call anywhere else, such as a correlation id or a Kafka key, is not reported. Set `message`
  * to name the generator your project uses.
  *
  * Known limit: the rule only sees the call that creates the UUID. An id passed in as a variable, a
  * parameter or the result of another function is not reported, because the rule cannot know which
- * version it is.
+ * version it is. A UUID computed in a getter body is not checked either.
+ *
+ * The default configuration excludes test sources (`src/test`): tests often create ids with
+ * `UUID.randomUUID()`.
  *
  * This rule needs type resolution, so it only runs in the type-resolving tasks (e.g. `detektMain`,
  * `detektTest`).

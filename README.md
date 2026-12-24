@@ -321,14 +321,19 @@ number. Suppress the ones that exist on purpose.
 
 `IdMustNotBeRandomUuid` reports `UUID.randomUUID()`, `Uuid.random()` and `Uuid.generateV4()` when
 they appear in an id's default value, in the id argument of a constructor call, or in an assignment
-to an id. It also reports `@GeneratedValue(strategy = UUID)`, `@GeneratedValue` with `AUTO` on a
+to an id (including a superclass constructor call, a `this(...)` delegation and a data class
+`copy(...)`). It also reports `@GeneratedValue(strategy = UUID)`, `@GeneratedValue` with `AUTO` on a
 `java.util.UUID` id, and Hibernate's `@UuidGenerator` with style `AUTO` (the default) or `RANDOM`:
-Hibernate generates v4 UUIDs for all of these. A v4 call anywhere else (a correlation id, a Kafka
-key) is not reported. Set `message` to name the generator your project uses.
+Hibernate generates v4 UUIDs for all of these. It does not report `@UuidGenerator` with another
+style (per Hibernate's user guide `TIME` is version 1, `VERSION_6` and `VERSION_7` are time-based),
+a `@GeneratedValue` that names a `generator`, or an id with a custom `@IdGeneratorType` annotation.
+A v4 call anywhere else (a correlation id, a Kafka key) is not reported. Set `message` to name the
+generator your project uses. By default the rule excludes `**/test/**`, where tests often create
+ids with `UUID.randomUUID()`; set `excludes: []` to check tests too.
 
 Known limit: `IdMustNotBeRandomUuid` only sees the call that creates the UUID. An id passed in as
 a variable, a parameter or the result of another function is not reported, because the rule
-cannot know which version it is.
+cannot know which version it is. A UUID computed in a getter body is not checked either.
 
 ## Configuration
 
