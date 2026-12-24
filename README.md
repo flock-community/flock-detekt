@@ -12,7 +12,7 @@ These rules are particularly useful for guiding **AI coding agents** (Copilot, C
 | `arrow-detekt-rules` | 1 | 6 | Enforce typed error handling with Arrow |
 | `wirespec-detekt-rules` | 1 | 4 | Enforce [Wirespec](https://wirespec.io)-generated interfaces in Spring controllers and Ktor endpoints |
 | `kotlin-idiom-detekt-rules` | 1 | 6 | Push Kotlin code toward current language idioms (new in 1.3.0) |
-| `persistence-detekt-rules` | 1 | 2 | Database ids must be UUIDs, and not random (v4) ones (opt-in, new in 2.1.0) |
+| `persistence-detekt-rules` | 1 | 2 | Opinionated rules for persistence code such as JPA entities, starting with database ids (opt-in, new in 2.1.0) |
 
 Rules marked **opt-in** are disabled by default; see [Opt-in rules](#opt-in-rules) for how to enable them.
 
@@ -302,9 +302,12 @@ annotation on the constructor parameter only, and Bean Validation silently stops
 
 ## Persistence Rules
 
-Opinionated rules for database ids: every id is a UUID, created as a UUID v7 (time-ordered, so
-inserts stay in index order). Both rules are opt-in and need type resolution, so they only run in
-the type-resolving tasks (`detektMain`, `detektTest`).
+Opinionated rules for persistence code, such as JPA and Spring Data entities. The rules are opt-in
+and need type resolution, so they only run in the type-resolving tasks (`detektMain`,
+`detektTest`).
+
+The current rules are about database ids: every id is a UUID, created as a UUID v7 (time-ordered,
+so inserts stay in index order).
 
 | Rule | Description |
 |------|-------------|

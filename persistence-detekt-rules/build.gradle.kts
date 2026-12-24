@@ -8,7 +8,7 @@ publishing {
             artifactId = "persistence-detekt-rules"
             pom {
                 name.set("Persistence Detekt Rules")
-                description.set("Opinionated detekt rules for database ids: an id must be a UUID v7")
+                description.set("Opinionated detekt rules for persistence code, such as entity ids")
             }
         }
     }
